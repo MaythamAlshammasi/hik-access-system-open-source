@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Edit Employee - Hik Access System{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-lg-8">
+<div class="card border-0 shadow-sm">
+<div class="card-header bg-dark d-flex align-items-center gap-2 py-3">
+  <i class="bi bi-pencil fs-5"></i>
+  <span class="fw-semibold">Edit Employee</span>
+  <span class="badge bg-{{ 'success' if emp.status == 'active' else 'secondary' }} ms-auto">{{ emp.status }}</span>
+</div>
+<div class="card-body p-4">
+{% if error %}
+<div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+  <i class="bi bi-exclamation-triangle"></i> {{ error }}
+</div>
+{% endif %}
+
+{% if emp.sync_status == 'pending' %}
+<div class="alert alert-info d-flex align-items-center gap-2">
+  <i class="bi bi-arrow-repeat"></i> Provisioning in progress...
+</div>
+{% elif emp.sync_status == 'failed' %}
+<div class="alert alert-warning d-flex align-items-center gap-2">
+  <i class="bi bi-exclamation-circle"></i> {{ emp.sync_message or 'Device sync failed' }}
+</div>
+{% endif %}
+
+<form method="post" action="/employees/{{ emp.id }}/edit" enctype="multipart/form-data">
+<div class="row g-4">
+
+  <!-- Section: Identity -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-person-badge me-1"></i> Identity</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Employee Number</label>
+    <input type="text" class="form-control" value="{{ emp.employee_number }}" disabled>
+    <div class="form-text">Employee number cannot be changed.</div>
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Full Name <span class="text-danger">*</span></label>
+    <input type="text" class="form-control" name="full_name" value="{{ emp.full_name }}" required>
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Department <span class="text-danger">*</span></label>
+    <input type="text" class="form-control" name="department" value="{{ emp.department }}" required>
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Email <span class="text-danger">*</span></label>
+    <input type="email" class="form-control" name="email" value="{{ emp.email }}" required>
+  </div>
+
+  <!-- Section: Access Credentials -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-key me-1"></i> Access Credentials</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Card Number</label>
+    <input type="text" class="form-control" name="card_number" value="{{ emp.card_number or '' }}" placeholder="RFID / HID card number" maxlength="50">
+    <div class="form-text">Optional. The card number programmed on the physical card.</div>
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Face Image</label>
+    {% if emp.face_image_path %}
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <img src="/{{ emp.face_image_path }}" class="rounded" style="width:48px;height:48px;object-fit:cover;border:2px solid var(--bs-border-color);">
+      <small class="text-muted">Current photo</small>
+    </div>
+    {% endif %}
+    <input type="file" class="form-control" name="face_image" accept="image/jpeg,image/png">
+    <div class="form-text">JPEG or PNG. Upload new image to replace existing.</div>
+  </div>
+
+  <!-- Section: Validity -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-calendar-range me-1"></i> Access Validity</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Valid From</label>
+    {% set vstart = emp.access_validity_start.strftime('%Y-%m-%dT%H:%M') if emp.access_validity_start else '' %}
+    <input type="datetime-local" class="form-control" name="access_validity_start" value="{{ vstart }}">
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Valid Until</label>
+    {% set vend = emp.access_validity_end.strftime('%Y-%m-%dT%H:%M') if emp.access_validity_end else '' %}
+    <input type="datetime-local" class="form-control" name="access_validity_end" value="{{ vend }}">
+  </div>
+
+  <!-- Section: Permissions -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-shield-lock me-1"></i> Access Permissions</h6></div>
+
+  <div class="col-12">
+    <label class="form-label small fw-semibold">Door Access</label>
+    {% set perms = (emp.access_permissions or '').split(',') %}
+    <div class="d-flex gap-3 flex-wrap">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_main" value="main" id="door_main" {{ 'checked' if 'main' in perms }}>
+        <label class="form-check-label" for="door_main">Main Door</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_side" value="side" id="door_side" {{ 'checked' if 'side' in perms }}>
+        <label class="form-check-label" for="door_side">Side Door</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_office" value="office" id="door_office" {{ 'checked' if 'office' in perms }}>
+        <label class="form-check-label" for="door_office">Office</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_lab" value="lab" id="door_lab" {{ 'checked' if 'lab' in perms }}>
+        <label class="form-check-label" for="door_lab">Laboratory</label>
+      </div>
+    </div>
+    <input type="hidden" name="access_permissions" id="access_permissions" value="{{ emp.access_permissions or '' }}">
+    <div class="form-text">Select doors this employee is allowed to access.</div>
+  </div>
+
+  <!-- Section: Settings -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-gear me-1"></i> Settings</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Status</label>
+    <select name="status" class="form-select">
+      <option value="active" {{ 'selected' if emp.status == 'active' }}>Active</option>
+      <option value="inactive" {{ 'selected' if emp.status == 'inactive' }}>Inactive</option>
+    </select>
+    <div class="form-text">Inactive employees cannot access doors.</div>
+  </div>
+
+  <div class="col-md-6 d-flex align-items-end pb-2">
+    <div class="form-check">
+      <input type="checkbox" class="form-check-input" name="attendance_tracking" value="true" id="tracking" {{ 'checked' if emp.attendance_tracking }}>
+      <label class="form-check-label" for="tracking">Attendance Tracking</label>
+    </div>
+  </div>
+
+  <!-- Submit -->
+  <div class="col-12"><hr></div>
+  <div class="col-12 d-flex gap-2">
+    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check-lg"></i> Save &amp; Re-provision</button>
+    <a href="/employees" class="btn btn-outline-secondary px-3"><i class="bi bi-x-lg"></i> Cancel</a>
+  </div>
+
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+document.querySelector('form').addEventListener('submit', function() {
+  var checked = [];
+  document.querySelectorAll('input[name^="door_"]:checked').forEach(function(cb) {
+    checked.push(cb.value);
+  });
+  document.getElementById('access_permissions').value = checked.join(',');
+});
+</script>
+{% endblock %}

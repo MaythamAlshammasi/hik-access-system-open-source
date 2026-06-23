@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Bulk Import - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h2><i class="bi bi-upload"></i> Bulk Employee Import</h2>
+<a href="/employees" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Back</a>
+</div>
+<div class="card">
+<div class="card-body">
+<p class="text-muted">Upload a CSV file with columns: <code>employee_number</code>, <code>full_name</code>, <code>department</code>, <code>email</code></p>
+<form method="post" action="/api/v1/employees/import" enctype="multipart/form-data" target="importResult">
+<div class="mb-3">
+<input type="file" class="form-control" name="file" accept=".csv" required>
+</div>
+<button class="btn btn-primary"><i class="bi bi-upload"></i> Import</button>
+</form>
+<iframe name="importResult" style="width:100%;height:200px;border:1px solid #444;margin-top:1rem;background:#000;color:#0f0;font-family:monospace;padding:8px"></iframe>
+</div>
+</div>
+{% endblock %}

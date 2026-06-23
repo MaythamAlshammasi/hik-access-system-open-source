@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}AI Logs - Hik Access System{% endblock %}
+{% block content %}
+<h4><i class="bi bi-clock-history"></i> AI Request Logs</h4>
+<table class="table table-sm table-striped" id="log-table">
+  <thead>
+    <tr><th>ID</th><th>Conversation</th><th>Provider</th><th>Model</th><th>Query</th><th>Tokens</th><th>Duration</th><th>Error</th><th>Time</th></tr>
+  </thead>
+  <tbody id="log-body"></tbody>
+</table>
+<nav><ul class="pagination pagination-sm" id="log-pagination"></ul></nav>
+{% endblock %}
+{% block scripts %}
+<script>
+let page = 1, totalPages = 1;
+async function loadLogs() {
+  const r = await fetch(`/api/v1/ai/logs?page=${page}&per_page=20`);
+  if (!r.ok) return;
+  const d = await r.json();
+  totalPages = Math.ceil(d.total / d.per_page) || 1;
+  const tbody = document.getElementById('log-body'); tbody.innerHTML = '';
+  for (const row of d.items) {
+    tbody.innerHTML += `<tr>
+      <td>${row.id}</td>
+      <td><code>${escapeHtml(row.conversation_id)}</code></td>
+      <td>${row.provider}</td>
+      <td>${row.model}</td>
+      <td title="${escapeHtml(row.user_query)}">${escapeHtml(row.user_query.substring(0, 40))}</td>
+      <td>${row.tokens_in}+${row.tokens_out}</td>
+      <td>${row.duration_ms}ms</td>
+      <td>${row.error ? '<span class="text-danger">'+escapeHtml(row.error.substring(0,30))+'</span>' : ''}</td>
+      <td>${new Date(row.created_at).toLocaleString()}</td>
+    </tr>`;
+  }
+  renderPagination();
+}
+function renderPagination() {
+  const ul = document.getElementById('log-pagination'); ul.innerHTML = '';
+  for (let i = Math.max(1, page-4); i <= Math.min(totalPages, page+4); i++) {
+    ul.innerHTML += `<li class="page-item${i===page?' active':''}"><a class="page-link" href="#" onclick="page=${i};loadLogs();return false">${i}</a></li>`;
+  }
+}
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+loadLogs();
+</script>
+{% endblock %}

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://developer.microsoft.com/en-us/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "1.0.0",
+  "id": "11111111-2222-3333-4444-555555555555",
+  "packageName": "com.hikaccess.system",
+  "developer": {
+    "name": "Hik Access",
+    "websiteUrl": "https://example.com",
+    "privacyUrl": "https://example.com/privacy",
+    "termsOfUseUrl": "https://example.com/terms"
+  },
+  "name": {
+    "short": "Hik Access System",
+    "full": "Hik Access Smart Access & Attendance Bot"
+  },
+  "description": {
+    "short": "Access control & attendance queries from Teams",
+    "full": "Query attendance records, access events, employee info, and device health from the Hik Access access control system directly in Microsoft Teams."
+  },
+  "icons": {
+    "outline": "outline.png",
+    "color": "color.png"
+  },
+  "accentColor": "#004080",
+  "bots": [
+    {
+      "botId": "11111111-2222-3333-4444-555555555555",
+      "scopes": ["personal", "team", "groupchat"],
+      "isNotificationOnly": false,
+      "supportsCalling": false,
+      "supportsVideo": false,
+      "supportsFiles": false
+    }
+  ],
+  "composeExtensions": [],
+  "configurableTabs": [],
+  "staticTabs": [],
+  "permissions": ["identity", "messageTeamMembers"],
+  "validDomains": [
+    "token.botframework.com",
+    "*.ngrok-free.app",
+    "*.ngrok.io"
+  ]
+}

@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% block title %}Provision Employee - Hik Access System{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+<div class="col-lg-8">
+<div class="card border-0 shadow-sm">
+<div class="card-header bg-dark d-flex align-items-center gap-2 py-3">
+  <i class="bi bi-person-plus fs-5"></i>
+  <span class="fw-semibold">Provision New Employee</span>
+  <span class="badge bg-danger ms-auto">ADMIN</span>
+</div>
+<div class="card-body p-4">
+{% if error %}
+<div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+  <i class="bi bi-exclamation-triangle"></i> {{ error }}
+</div>
+{% endif %}
+
+<form method="post" action="/employees/new" enctype="multipart/form-data">
+<div class="row g-4">
+
+  <!-- Section: Identity -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-person-badge me-1"></i> Identity</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Employee Number <span class="text-danger">*</span></label>
+    <input type="text" class="form-control" name="employee_number" value="{{ values.get('employee_number', '') }}" required maxlength="20" placeholder="e.g. EMP001">
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Full Name <span class="text-danger">*</span></label>
+    <input type="text" class="form-control" name="full_name" value="{{ values.get('full_name', '') }}" required placeholder="John Smith">
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Department <span class="text-danger">*</span></label>
+    <input type="text" class="form-control" name="department" value="{{ values.get('department', '') }}" required placeholder="Engineering">
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Email <span class="text-danger">*</span></label>
+    <input type="email" class="form-control" name="email" value="{{ values.get('email', '') }}" required placeholder="john@company.com">
+  </div>
+
+  <!-- Section: Access Credentials -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-key me-1"></i> Access Credentials</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Card Number</label>
+    <input type="text" class="form-control" name="card_number" value="{{ values.get('card_number', '') }}" placeholder="RFID / HID card number" maxlength="50">
+    <div class="form-text">Optional. The card number programmed on the physical card.</div>
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Face Image</label>
+    <input type="file" class="form-control" name="face_image" accept="image/jpeg,image/png">
+    <div class="form-text">JPEG or PNG. Will be uploaded to the device for face recognition.</div>
+  </div>
+
+  <!-- Section: Validity -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-calendar-range me-1"></i> Access Validity</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Valid From</label>
+    <input type="datetime-local" class="form-control" name="access_validity_start" value="{{ values.get('access_validity_start', '') }}">
+    <div class="form-text">Leave empty for immediate access.</div>
+  </div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Valid Until</label>
+    <input type="datetime-local" class="form-control" name="access_validity_end" value="{{ values.get('access_validity_end', '') }}">
+    <div class="form-text">Leave empty for no expiration.</div>
+  </div>
+
+  <!-- Section: Permissions -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-shield-lock me-1"></i> Access Permissions</h6></div>
+
+  <div class="col-12">
+    <label class="form-label small fw-semibold">Door Access</label>
+    <div class="d-flex gap-3 flex-wrap">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_main" value="main" id="door_main" checked>
+        <label class="form-check-label" for="door_main">Main Door</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_side" value="side" id="door_side">
+        <label class="form-check-label" for="door_side">Side Door</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_office" value="office" id="door_office">
+        <label class="form-check-label" for="door_office">Office</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="door_lab" value="lab" id="door_lab">
+        <label class="form-check-label" for="door_lab">Laboratory</label>
+      </div>
+    </div>
+    <input type="hidden" name="access_permissions" id="access_permissions" value="">
+    <div class="form-text">Select doors this employee is allowed to access.</div>
+  </div>
+
+  <!-- Section: Settings -->
+  <div class="col-12"><hr class="my-1"><h6 class="text-muted mb-0"><i class="bi bi-gear me-1"></i> Settings</h6></div>
+
+  <div class="col-md-6">
+    <label class="form-label small fw-semibold">Status</label>
+    <select name="status" class="form-select">
+      <option value="active" selected>Active</option>
+      <option value="inactive">Inactive</option>
+    </select>
+  </div>
+
+  <div class="col-md-6 d-flex align-items-end pb-2">
+    <div class="form-check">
+      <input type="checkbox" class="form-check-input" name="attendance_tracking" value="true" id="tracking" checked>
+      <label class="form-check-label" for="tracking">Attendance Tracking</label>
+    </div>
+  </div>
+
+  <!-- Submit -->
+  <div class="col-12"><hr></div>
+  <div class="col-12 d-flex gap-2">
+    <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check-lg"></i> Create &amp; Provision</button>
+    <a href="/employees" class="btn btn-outline-secondary px-3"><i class="bi bi-x-lg"></i> Cancel</a>
+  </div>
+
+</div>
+</form>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+document.querySelector('form').addEventListener('submit', function() {
+  var checked = [];
+  document.querySelectorAll('input[name^="door_"]:checked').forEach(function(cb) {
+    checked.push(cb.value);
+  });
+  document.getElementById('access_permissions').value = checked.join(',');
+});
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Device Users - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h5 class="mb-0"><i class="bi bi-device-hdd"></i> Device Users</h5>
+<button class="btn btn-outline-primary btn-sm" onclick="location.reload()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+</div>
+
+<div class="alert alert-info py-2 small">
+<i class="bi bi-info-circle"></i>
+These users are enrolled on the physical device. They must also exist in the
+database for access events to be recorded. Use <strong>Settings → Device Sync</strong> to reconcile.
+</div>
+
+<div class="card">
+<div class="card-body p-0">
+<div class="table-responsive">
+<table class="table table-striped table-sm mb-0">
+<thead>
+<tr>
+<th>#</th>
+<th>Employee No</th>
+<th>Name</th>
+<th>Fingerprints</th>
+<th>Face</th>
+<th>Door Right</th>
+<th>Valid Until</th>
+</tr>
+</thead>
+<tbody>
+{% for u in users %}
+<tr>
+<td>{{ loop.index }}</td>
+<td>{{ u.employeeNo }}</td>
+<td>{{ u.name }}</td>
+<td>{{ u.numOfFP }}</td>
+<td>{{ u.numOfFace }}</td>
+<td>{{ u.doorRight }}</td>
+<td>{{ u.Valid.endTime }}</td>
+</tr>
+{% else %}
+<tr>
+<td colspan="7" class="text-center text-secondary py-3">No users found on device</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<p class="small text-secondary mt-2">
+<i class="bi bi-lightbulb"></i>
+To add a new user, enroll them directly on the device's touchscreen:
+<strong>Admin Menu → User Management → Add User</strong>.
+Then sync the employee list here.
+</p>
+{% endblock %}

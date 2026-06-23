@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Hik Access System{% endblock %}
+{% block content %}
+<div class="row mb-4">
+<div class="col">
+<h2><i class="bi bi-speedometer2"></i> Dashboard</h2>
+</div>
+</div>
+<div class="row g-4 mb-4">
+<div class="col-md-3">
+<div class="card card-vt text-bg-primary">
+<div class="card-body">
+<h5 class="card-title">Total Employees</h5>
+<p class="display-6">{{ stats.total_employees }}</p>
+</div>
+</div>
+</div>
+<div class="col-md-3">
+<div class="card card-vt text-bg-success">
+<div class="card-body">
+<h5 class="card-title">Present Today</h5>
+<p class="display-6">{{ stats.present_today }}</p>
+</div>
+</div>
+</div>
+<div class="col-md-3">
+<div class="card card-vt text-bg-warning">
+<div class="card-body">
+<h5 class="card-title">Late Today</h5>
+<p class="display-6">{{ stats.late_today }}</p>
+</div>
+</div>
+</div>
+<div class="col-md-3">
+<div class="card card-vt text-bg-danger">
+<div class="card-body">
+<h5 class="card-title">Absent Today</h5>
+<p class="display-6">{{ stats.absent_today }}</p>
+</div>
+</div>
+</div>
+</div>
+<div class="row">
+<div class="col-md-6">
+<div class="card">
+<div class="card-header"><i class="bi bi-door-open"></i> Recent Access Events</div>
+<div class="card-body p-0">
+<table class="table table-striped mb-0">
+<thead><tr><th>Employee</th><th>Event</th><th>Time</th></tr></thead>
+<tbody>
+{% for ev in recent_events %}
+<tr>
+<td>{{ ev.full_name }}</td>
+<td><span class="badge bg-{{ 'success' if ev.event_type == 'entry' else 'info' }}">{{ ev.event_type }}</span></td>
+<td>{{ ev.timestamp.strftime('%H:%M:%S') if ev.timestamp else '--' }}</td>
+</tr>
+{% else %}
+<tr><td colspan="3" class="text-muted">No recent events</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card">
+<div class="card-header"><i class="bi bi-shield-check"></i> Hik Access Device</div>
+<div class="card-body">
+{% if device_status.online %}
+<p class="text-success"><i class="bi bi-check-circle-fill"></i> Device Online</p>
+<button class="btn btn-danger btn-sm mt-2" onclick="dashboardUnlock()"><i class="bi bi-unlock"></i> Unlock Door</button>
+{% else %}
+<p class="text-danger"><i class="bi bi-x-circle-fill"></i> Device Offline</p>
+<p class="text-muted small">{{ device_status.message }}</p>
+{% endif %}
+<div id="dashUnlockMsg" class="small mt-2"></div>
+</div>
+</div>
+</div>
+</div>
+<script>
+async function dashboardUnlock() {
+  const btn = document.querySelector('button[onclick="dashboardUnlock()"]');
+  const msg = document.getElementById('dashUnlockMsg');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Unlocking...';
+  msg.textContent = ''; msg.className = 'small mt-2';
+  try {
+    const r = await fetch('/api/v1/device/unlock', { method: 'POST' });
+    const data = await r.json();
+    msg.className = 'small mt-2 text-' + (r.ok ? 'success' : 'danger');
+    msg.textContent = data.message || data.detail || 'Unknown';
+  } catch(e) { msg.className = 'small mt-2 text-danger'; msg.textContent = 'Failed'; }
+  btn.disabled = false; btn.innerHTML = '<i class="bi bi-unlock"></i> Unlock Door';
+}
+</script>
+{% endblock %}

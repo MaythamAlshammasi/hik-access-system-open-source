@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Holidays - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h2><i class="bi bi-calendar-heart"></i> Holidays</h2>
+{% if user_role == 'ADMIN' %}
+<a href="/holidays/new" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Add Holiday</a>
+{% endif %}
+</div>
+<div class="card card-vt">
+<div class="card-body p-0">
+<table class="table table-striped mb-0">
+<thead><tr><th>Date</th><th>Name</th>{% if user_role == 'ADMIN' %}<th>Actions</th>{% endif %}</tr></thead>
+<tbody>
+{% for h in holidays %}
+<tr>
+  <td>{{ h.holiday_date }}</td>
+  <td>{{ h.name }}</td>
+  {% if user_role == 'ADMIN' %}
+  <td>
+    <div class="d-flex gap-1">
+      <a href="/holidays/{{ h.id }}/edit" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+      <form method="post" action="/holidays/{{ h.id }}/remove" onsubmit="return confirm('Delete holiday {{ h.name }}?')">
+        <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+      </form>
+    </div>
+  </td>
+  {% endif %}
+</tr>
+{% else %}
+<tr><td colspan="3" class="text-muted">No holidays defined</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endblock %}

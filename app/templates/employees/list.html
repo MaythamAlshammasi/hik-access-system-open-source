@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Employee Provisioning - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+<h2><i class="bi bi-people"></i> Employee Provisioning</h2>
+<div class="d-flex gap-2">
+  {% if user_role == 'ADMIN' %}
+  <button class="btn btn-outline-success btn-sm" onclick="syncUsers()"><i class="bi bi-arrow-repeat"></i> Sync from Device</button>
+  {% endif %}
+  {% if user_role in ('ADMIN','HR') %}
+  <a href="/employees/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> Provision Employee</a>
+  {% endif %}
+</div>
+</div>
+
+<div id="syncMsg" class="alert d-none"></div>
+
+{% set sync_colors = {'none': 'secondary', 'pending': 'info', 'synced': 'success', 'partial': 'warning', 'failed': 'danger'} %}
+{% set sync_icons = {'none': 'bi-dash-circle', 'pending': 'bi-arrow-repeat', 'synced': 'bi-check-circle-fill', 'partial': 'bi-exclamation-triangle', 'failed': 'bi-x-circle-fill'} %}
+
+<div class="card border-0 shadow-sm">
+<div class="card-body p-0">
+<div class="table-responsive">
+<table class="table table-hover align-middle mb-0">
+<thead class="table-dark">
+  <tr>
+    <th>#</th>
+    <th>Photo</th>
+    <th>Name</th>
+    <th>Number</th>
+    <th>Department</th>
+    <th>Card</th>
+    <th>Validity</th>
+    <th>Status</th>
+    <th>Device Sync</th>
+    <th>Actions</th>
+  </tr>
+</thead>
+<tbody>
+{% for emp in employees %}
+<tr>
+  <td class="text-muted small">{{ emp.id }}</td>
+  <td>
+    {% if emp.face_image_path %}
+    <img src="/{{ emp.face_image_path }}" class="rounded" style="width:40px;height:40px;object-fit:cover;border:2px solid var(--bs-border-color);">
+    {% else %}
+    <div class="rounded bg-secondary d-inline-flex align-items-center justify-content-center text-white small" style="width:40px;height:40px;">
+      <i class="bi bi-person"></i>
+    </div>
+    {% endif %}
+  </td>
+  <td class="fw-semibold">{{ emp.full_name }}</td>
+  <td><code>{{ emp.employee_number }}</code></td>
+  <td>{{ emp.department }}</td>
+  <td>
+    {% if emp.card_number %}
+    <span class="badge bg-dark font-monospace small">{{ emp.card_number[:12] }}{% if emp.card_number|length > 12 %}...{% endif %}</span>
+    {% else %}
+    <span class="text-muted small">—</span>
+    {% endif %}
+  </td>
+  <td class="small">
+    {% if emp.access_validity_start or emp.access_validity_end %}
+      {% if emp.access_validity_start %}<div>From: {{ emp.access_validity_start.strftime('%d/%m/%y') }}</div>{% endif %}
+      {% if emp.access_validity_end %}<div>Until: {{ emp.access_validity_end.strftime('%d/%m/%y') }}</div>{% endif %}
+    {% else %}
+    <span class="text-muted">Unlimited</span>
+    {% endif %}
+  </td>
+  <td>
+    <span class="badge bg-{{ 'success' if emp.status == 'active' else 'secondary' }}">{{ emp.status }}</span>
+    {% if emp.attendance_tracking %}<span class="badge bg-info-subtle text-info-emphasis ms-1 small">Track</span>{% endif %}
+  </td>
+  <td>
+    {% set sc = sync_colors.get(emp.sync_status, 'secondary') %}
+    {% set si = sync_icons.get(emp.sync_status, 'bi-dash-circle') %}
+    <span class="badge bg-{{ sc }} d-inline-flex align-items-center gap-1">
+      <i class="bi {{ si }}"></i> {{ emp.sync_status }}
+    </span>
+    {% if emp.sync_message and emp.sync_status not in ('none','synced') %}
+    <div class="small text-muted" title="{{ emp.sync_message }}">{{ emp.sync_message[:40] }}{% if emp.sync_message|length > 40 %}...{% endif %}</div>
+    {% endif %}
+  </td>
+  <td>
+    <div class="d-flex gap-1">
+      <a href="/employees/{{ emp.id }}/edit" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
+      {% if user_role == 'ADMIN' and emp.status == 'active' %}
+      <button class="btn btn-sm btn-outline-danger" title="Deactivate" onclick="removeEmp({{ emp.id }}, {{ emp.full_name|tojson }})"><i class="bi bi-person-x"></i></button>
+      {% endif %}
+    </div>
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="10" class="text-center py-4 text-muted"><i class="bi bi-inbox"></i> No employees provisioned yet.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<div class="mt-3 small text-muted d-flex gap-3 flex-wrap">
+<span><i class="bi bi-check-circle-fill text-success"></i> Synced to device</span>
+<span><i class="bi bi-exclamation-triangle text-warning"></i> Partially synced</span>
+<span><i class="bi bi-x-circle-fill text-danger"></i> Sync failed</span>
+<span><i class="bi bi-arrow-repeat text-info"></i> Provisioning in progress</span>
+<span><i class="bi bi-dash-circle text-secondary"></i> Not synced</span>
+</div>
+
+<script>
+async function removeEmp(id, name) {
+  if (!confirm('Deactivate ' + name + '? They will lose door access.')) return;
+  try {
+    const r = await fetch('/employees/' + id + '/remove', { method: 'POST' });
+    if (r.redirected) { window.location.href = r.url; return; }
+    const data = await r.json();
+    alert(data.detail || 'Error');
+  } catch(e) { alert('Request failed'); }
+}
+async function syncUsers() {
+  const btn = document.querySelector('button[onclick="syncUsers()"]');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Syncing...';
+  const msg = document.getElementById('syncMsg');
+  msg.classList.add('d-none');
+  try {
+    const r = await fetch('/api/v1/device/sync-users', { method: 'POST' });
+    const data = await r.json();
+    msg.className = 'alert ' + (r.ok ? 'alert-success' : 'alert-danger');
+    if (data.message) {
+      msg.innerHTML = '<i class="bi bi-info-circle"></i> ';
+      msg.appendChild(document.createTextNode(data.message));
+    } else {
+      msg.textContent = 'Synced: ' + (data.created || 0) + ' created, ' + (data.skipped || 0) + ' skipped, ' + (data.total || 0) + ' total from device.';
+    }
+    msg.classList.remove('d-none');
+    if (r.ok) setTimeout(() => window.location.reload(), 1500);
+  } catch(e) {
+    msg.className = 'alert alert-danger';
+    msg.textContent = 'Failed to sync users';
+    msg.classList.remove('d-none');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Sync from Device';
+}
+</script>
+{% endblock %}

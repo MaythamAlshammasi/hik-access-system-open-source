@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}System Health - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2><i class="bi bi-heart-pulse"></i> System Health</h2>
+  <button class="btn btn-primary btn-sm" onclick="refreshHealth()"><i class="bi bi-arrow-clockwise"></i> Refresh</button>
+</div>
+
+<div class="row g-3" id="health-cards">
+  <div class="col-12 text-center text-muted py-5">
+    <div class="spinner-border"></div>
+    <div class="mt-2">Loading system health...</div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+async function refreshHealth() {
+  const container = document.getElementById('health-cards');
+  container.innerHTML = '<div class="col-12 text-center text-muted py-5"><div class="spinner-border"></div><div class="mt-2">Loading system health...</div></div>';
+  try {
+    const r = await fetch('/api/v1/settings/health/all');
+    if (!r.ok) { container.innerHTML = '<div class="col-12"><div class="alert alert-danger">Failed to load health data</div></div>'; return; }
+    const data = await r.json();
+    renderHealth(container, data);
+  } catch (e) {
+    container.innerHTML = '<div class="col-12"><div class="alert alert-danger">Error: ' + escapeHtml(e.message) + '</div></div>';
+  }
+}
+
+function escapeHtml(s) { if (s == null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function statusBadge(status) {
+  const map = { 'ok': 'success', 'error': 'danger', 'disabled': 'secondary', 'warning': 'warning' };
+  return '<span class="badge bg-' + (map[status] || 'secondary') + '">' + escapeHtml(status) + '</span>';
+}
+
+function renderHealth(container, data) {
+  const cards = [
+    { key: 'database', icon: 'bi-database', title: 'Database' },
+    { key: 'device', icon: 'bi-hdd-rack', title: 'Device' },
+    { key: 'dashboard', icon: 'bi-speedometer2', title: 'Dashboard' },
+    { key: 'mcp', icon: 'bi-tools', title: 'MCP Tools' },
+    { key: 'ai', icon: 'bi-robot', title: 'AI Assistant' },
+    { key: 'teams', icon: 'bi-microsoft-teams', title: 'Teams Bot' },
+  ];
+  let html = '';
+  for (const card of cards) {
+    const info = data[card.key] || {};
+    const status = info.status || 'unknown';
+    const message = info.message || '';
+    let extra = '';
+    if (card.key === 'mcp' && info.tools) {
+      extra = '<div class="mt-1 small text-muted">' + info.tools.map(t => '<span class="badge bg-secondary me-1">' + escapeHtml(t) + '</span>').join('') + '</div>';
+    }
+    if (card.key === 'ai' && info.tokens_in !== undefined) {
+      extra = '<div class="mt-1 small text-muted">Tokens: ' + info.tokens_in + ' in / ' + info.tokens_out + ' out</div>';
+    }
+    html += '<div class="col-md-6 col-lg-4"><div class="card h-100"><div class="card-body">' +
+      '<div class="d-flex justify-content-between align-items-start">' +
+      '<h5 class="mb-0"><i class="bi ' + card.icon + '"></i> ' + card.title + '</h5>' +
+      statusBadge(status) +
+      '</div>' +
+      '<p class="mt-2 mb-0 small">' + escapeHtml(message) + '</p>' +
+      extra +
+      '</div></div></div>';
+  }
+  container.innerHTML = html;
+}
+
+refreshHealth();
+</script>
+{% endblock %}

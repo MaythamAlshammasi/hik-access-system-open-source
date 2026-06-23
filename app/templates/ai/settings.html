@@ -1,0 +1,402 @@
+{% extends "base.html" %}
+{% block title %}AI Control Center - Hik Access System{% endblock %}
+{% block head_extra %}
+<style>
+#chat-box { max-height: 450px; overflow-y: auto; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .375rem; padding: .75rem; }
+.chat-msg { margin-bottom: .5rem; padding: .5rem .75rem; border-radius: .5rem; max-width: 85%; }
+.chat-msg.user { background: var(--bs-primary-bg-subtle); margin-left: auto; border-bottom-right-radius: .125rem; }
+.chat-msg.ai { background: var(--bs-secondary-bg-subtle); margin-right: auto; border-bottom-left-radius: .125rem; }
+.chat-msg.tool { background: var(--bs-tertiary-bg-subtle); font-size: .8rem; color: var(--bs-secondary-color); margin-right: auto; }
+.chat-msg .role { font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; }
+.chat-msg .text { margin-top: .125rem; white-space: pre-wrap; word-break: break-word; }
+.chat-msg .text p { margin-bottom: .25rem; }
+.chat-msg .text ul { margin-bottom: .25rem; padding-left: 1.25rem; }
+.chat-msg .text strong { font-weight: 600; }
+.chat-msg .text em { font-style: italic; }
+#conv-list { max-height: 400px; overflow-y: auto; margin-top: .25rem; }
+.conv-item { cursor: pointer; padding: .35rem .5rem; border-radius: .25rem; border-left: 3px solid transparent; }
+.conv-item:hover { background: var(--bs-tertiary-bg); }
+.conv-item.active { background: var(--bs-primary-bg-subtle); border-left-color: var(--bs-primary); }
+.typing-indicator { display: flex; align-items: center; gap: .35rem; padding: .25rem 0; }
+.typing-indicator .spinner-border { width: 1rem; height: 1rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-md-4">
+    <div class="card">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-robot"></i> AI Control Center</h5></div>
+      <div class="card-body">
+        <form id="ai-settings-form">
+          <div class="mb-2">
+            <label class="form-label small">Provider</label>
+            <select class="form-select form-select-sm" id="provider" name="provider">
+              <option value="openrouter">OpenRouter</option>
+              <option value="openai">OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="azure_openai">Azure OpenAI</option>
+              <option value="local">Local (OpenAI-compatible)</option>
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">Model</label>
+            <div class="input-group input-group-sm">
+              <select class="form-select" id="model-select">
+                <option value="">-- Select --</option>
+              </select>
+              <input class="form-control" id="model-custom" placeholder="Or type a custom model..." style="display:none">
+              <button class="btn btn-outline-secondary" type="button" id="model-toggle" title="Toggle custom model">✏️</button>
+            </div>
+            <input type="hidden" id="model" name="model">
+          </div>
+          <div class="row mb-2 g-1">
+            <div class="col">
+              <label class="form-label small">Temperature</label>
+              <input class="form-control form-control-sm" id="temperature" name="temperature" type="number" step="0.1" min="0" max="2">
+            </div>
+            <div class="col">
+              <label class="form-label small">Max Tokens</label>
+              <input class="form-control form-control-sm" id="max_tokens" name="max_tokens" type="number" min="1">
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small">System Prompt</label>
+            <textarea class="form-control form-control-sm" id="system_prompt" name="system_prompt" rows="2"></textarea>
+          </div>
+          <div class="mb-2" id="azure-fields" style="display:none">
+            <label class="form-label small">Azure Endpoint</label>
+            <input class="form-control form-control-sm" id="azure_endpoint" readonly placeholder="Not configured">
+            <label class="form-label small mt-1">API Version</label>
+            <input class="form-control form-control-sm" id="azure_api_version" readonly placeholder="Not configured">
+            <label class="form-label small mt-1">Deployment Name</label>
+            <input class="form-control form-control-sm" id="azure_deployment_name" readonly placeholder="Not configured">
+          </div>
+          <div class="mb-2 form-check">
+            <input class="form-check-input" type="checkbox" id="enabled" name="enabled">
+            <label class="form-check-label small" for="enabled">Enabled</label>
+          </div>
+          <div class="d-flex gap-1">
+            <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-save"></i> Save</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="test-btn"><i class="bi bi-plug"></i> Test</button>
+          </div>
+        </form>
+        <div id="test-result" class="mt-1 small"></div>
+      </div>
+    </div>
+    <div class="card mt-2">
+      <div class="card-header"><h6 class="mb-0"><i class="bi bi-shield-check"></i> Provider Status</h6></div>
+      <div class="card-body p-2" id="provider-status">
+        <div class="small text-muted">Loading...</div>
+      </div>
+    </div>
+    <div class="card mt-2">
+      <div class="card-header d-flex justify-content-between align-items-center py-1">
+        <span class="small fw-bold"><i class="bi bi-chat-dots"></i> Conversations</span>
+        <button class="btn btn-sm btn-outline-primary" id="new-conv-btn" title="New conversation"><i class="bi bi-plus-lg"></i></button>
+      </div>
+      <div class="card-body p-1" id="conv-list"></div>
+    </div>
+  </div>
+  <div class="col-md-8">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center py-1">
+        <span class="small fw-bold">Chat: <span id="current-conv-label">default</span></span>
+        <button class="btn btn-sm btn-outline-danger" id="clear-conv-btn" title="Clear conversation"><i class="bi bi-trash"></i></button>
+      </div>
+      <div id="chat-box"></div>
+      <div class="card-footer p-2">
+        <form id="chat-form" class="input-group">
+          <input class="form-control form-control-sm" id="chat-input" placeholder="Ask about attendance, employees, access events..." required autocomplete="off">
+          <button class="btn btn-primary btn-sm" type="submit" id="send-btn"><i class="bi bi-send"></i> Send</button>
+        </form>
+        <div class="mt-1 text-end">
+          <a href="/ai/logs" class="small text-muted">Request Logs</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const MODELS = {
+  openrouter: [
+    "deepseek/deepseek-v4-flash",
+    "deepseek/deepseek-v4-pro",
+    "openai/gpt-4.1-mini",
+    "openai/gpt-4.1",
+    "openai/o3-mini",
+    "anthropic/claude-sonnet-4",
+    "anthropic/claude-haiku-4",
+    "google/gemini-2.0-flash",
+    "google/gemini-2.5-pro",
+    "meta-llama/llama-4-maverick",
+    "qwen/qwen3-235b-a22b",
+  ],
+  openai: ["gpt-4.1-mini", "gpt-4.1", "gpt-4.1-nano", "o3-mini", "o4-mini"],
+  anthropic: ["claude-sonnet-4-20250514", "claude-haiku-4-20250514"],
+  gemini: ["gemini-2.0-flash", "gemini-2.5-pro-preview-05-06", "gemini-2.0-flash-lite"],
+  deepseek: ["deepseek-chat", "deepseek-reasoner"],
+  azure_openai: ["gpt-4.1-mini", "gpt-4.1", "gpt-4.1-nano", "gpt-4o-mini", "gpt-4o"],
+  local: [],
+};
+
+function populateModels(provider) {
+  const sel = document.getElementById('model-select');
+  const custom = document.getElementById('model-custom');
+  const curr = document.getElementById('model').value;
+  sel.innerHTML = '<option value="">-- Select --</option>';
+  (MODELS[provider] || []).forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m; opt.textContent = m;
+    sel.appendChild(opt);
+  });
+  if (curr && [...sel.options].some(o => o.value === curr)) {
+    sel.value = curr;
+    custom.style.display = 'none';
+    sel.style.display = '';
+  } else if (curr) {
+    custom.value = curr;
+    custom.style.display = '';
+    sel.style.display = 'none';
+  } else {
+    custom.style.display = 'none';
+    sel.style.display = '';
+  }
+}
+
+function syncModel() {
+  const sel = document.getElementById('model-select');
+  const custom = document.getElementById('model-custom');
+  const h = document.getElementById('model');
+  h.value = sel.style.display === 'none' ? custom.value : sel.value;
+}
+
+let currentConv = localStorage.getItem('ai_conv') || 'default';
+
+function escapeHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function mdToHtml(text) {
+  return escapeHtml(text)
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+    .replace(/\n/g, '<br>');
+}
+
+// ── Settings ────────────────────────────────────────────────────────────
+async function loadSettings() {
+  const r = await fetch('/api/v1/ai/settings');
+  if (!r.ok) return;
+  const s = await r.json();
+  document.getElementById('provider').value = s.provider || 'openrouter';
+  document.getElementById('model').value = s.model || '';
+  document.getElementById('temperature').value = s.temperature ?? 0.7;
+  document.getElementById('max_tokens').value = s.max_tokens ?? 1024;
+  document.getElementById('system_prompt').value = s.system_prompt || '';
+  document.getElementById('enabled').checked = s.enabled || false;
+  populateModels(s.provider || 'openrouter');
+  toggleAzureFields(s.provider);
+  const configured = s.has_azure_openai_key;
+  document.getElementById('azure_endpoint').value = configured ? 'Configured via .env' : 'Not configured';
+  document.getElementById('azure_api_version').value = configured ? 'Configured via .env' : 'Not configured';
+  document.getElementById('azure_deployment_name').value = configured ? 'Configured via .env' : 'Not configured';
+  loadProviderStatus();
+}
+loadSettings();
+
+document.getElementById('provider').addEventListener('change', () => {
+  const p = document.getElementById('provider').value;
+  populateModels(p);
+  toggleAzureFields(p);
+});
+
+function toggleAzureFields(provider) {
+  const azureFields = document.getElementById('azure-fields');
+  if (provider === 'azure_openai') {
+    azureFields.style.display = '';
+  } else {
+    azureFields.style.display = 'none';
+  }
+}
+
+async function loadProviderStatus() {
+  const el = document.getElementById('provider-status');
+  try {
+    const r = await fetch('/api/v1/ai/settings');
+    if (!r.ok) { el.innerHTML = '<div class="small text-muted">Unable to load status</div>'; return; }
+    const s = await r.json();
+    const providers = [
+      { name: 'OpenAI', key: 'openai', configured: true },
+      { name: 'Azure OpenAI', key: 'azure_openai', configured: s.has_azure_openai_key },
+      { name: 'Anthropic', key: 'anthropic', configured: true },
+      { name: 'Google Gemini', key: 'gemini', configured: true },
+      { name: 'DeepSeek', key: 'deepseek', configured: true },
+      { name: 'OpenRouter', key: 'openrouter', configured: true },
+      { name: 'Local', key: 'local', configured: true },
+    ];
+    el.innerHTML = providers.map(p => {
+      const active = s.provider === p.key;
+      const dot = p.configured ? '<span class="text-success">&#9679;</span>' : '<span class="text-muted">&#9679;</span>';
+      return `<div class="small d-flex justify-content-between align-items-center py-1 ${active ? 'fw-bold' : ''}">
+        <span>${dot} ${p.name}</span>
+        <span class="text-muted">${active ? '<span class="badge bg-primary">active</span>' : ''}</span>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    el.innerHTML = '<div class="small text-danger">Error loading status</div>';
+  }
+}
+
+document.getElementById('model-toggle').addEventListener('click', () => {
+  const sel = document.getElementById('model-select');
+  const custom = document.getElementById('model-custom');
+  if (sel.style.display === 'none') {
+    sel.style.display = '';
+    custom.style.display = 'none';
+    const cv = custom.value;
+    if (cv && [...sel.options].some(o => o.value === cv)) sel.value = cv;
+    else sel.value = '';
+  } else {
+    sel.style.display = 'none';
+    custom.style.display = '';
+    custom.value = sel.value || custom.value;
+  }
+});
+
+document.getElementById('model-select').addEventListener('change', syncModel);
+document.getElementById('model-custom').addEventListener('input', syncModel);
+
+document.getElementById('ai-settings-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  syncModel();
+  const body = {
+    provider: document.getElementById('provider').value,
+    model: document.getElementById('model').value,
+    temperature: parseFloat(document.getElementById('temperature').value) || 0.7,
+    max_tokens: parseInt(document.getElementById('max_tokens').value) || 1024,
+    system_prompt: document.getElementById('system_prompt').value,
+    enabled: document.getElementById('enabled').checked,
+  };
+  const r = await fetch('/api/v1/ai/settings', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (r.ok) alert('Settings saved'); else alert('Save failed');
+});
+
+document.getElementById('test-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('test-btn'); btn.disabled = true;
+  const r = await fetch('/api/v1/ai/test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({
+    provider: document.getElementById('provider').value,
+    model: document.getElementById('model').value,
+    temperature: parseFloat(document.getElementById('temperature').value) || 0.7,
+    max_tokens: parseInt(document.getElementById('max_tokens').value) || 1024,
+  })});
+  const el = document.getElementById('test-result');
+  if (r.ok) { const d = await r.json(); el.innerHTML = `<span class="text-success">OK</span> ${escapeHtml(d.response)} (${d.tokens_in} in, ${d.tokens_out} out)`; }
+  else { let msg = 'Connection failed'; try { const d = await r.json(); msg = d.detail || msg; } catch(e) {} el.innerHTML = `<span class="text-danger">Error</span> ${escapeHtml(msg)}`; }
+  btn.disabled = false;
+});
+
+// ── Conversations list ──────────────────────────────────────────────────
+async function loadConversations() {
+  const r = await fetch('/api/v1/ai/conversations');
+  if (!r.ok) return;
+  const list = await r.json();
+  const el = document.getElementById('conv-list');
+  if (list.length === 0) { el.innerHTML = '<div class="text-muted small p-2">No conversations yet</div>'; return; }
+  el.innerHTML = list.map(c => `<div class="conv-item${c.conversation_id === currentConv ? ' active' : ''}" onclick="switchConv('${escapeHtml(c.conversation_id)}')">
+    <div class="small fw-bold text-truncate">${escapeHtml(c.conversation_id)}</div>
+    <div class="small text-muted text-truncate">${escapeHtml(c.last_query || '')}</div>
+    <div class="small text-muted" style="font-size:.7rem">${new Date(c.created_at).toLocaleString()}</div>
+  </div>`).join('');
+}
+
+// ── Conversation switching ──────────────────────────────────────────────
+async function switchConv(convId) {
+  currentConv = convId;
+  localStorage.setItem('ai_conv', convId);
+  document.getElementById('current-conv-label').textContent = convId;
+  loadConversations();
+  await loadChatHistory();
+}
+
+document.getElementById('new-conv-btn').addEventListener('click', () => {
+  const id = 'conv_' + Date.now();
+  switchConv(id);
+  document.getElementById('chat-box').innerHTML = '';
+});
+
+document.getElementById('clear-conv-btn').addEventListener('click', async () => {
+  if (!confirm('Clear this conversation?')) return;
+  await fetch('/api/v1/ai/chat/clear', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({conversation_id: currentConv, query: ''}) });
+  document.getElementById('chat-box').innerHTML = '';
+  loadConversations();
+});
+
+// ── Load chat history ───────────────────────────────────────────────────
+async function loadChatHistory() {
+  const r = await fetch(`/api/v1/ai/conversations/${encodeURIComponent(currentConv)}`);
+  if (!r.ok) return;
+  const msgs = await r.json();
+  const box = document.getElementById('chat-box');
+  box.innerHTML = msgs.map(m => {
+    const cls = m.role === 'user' ? 'user' : m.role === 'assistant' ? 'ai' : 'tool';
+    const toolInfo = m.tool_calls && m.tool_calls.length ? `<span class="badge bg-secondary ms-1">${m.tool_calls.map(t => t.name).join(', ')}</span>` : '';
+    return `<div class="chat-msg ${cls}"><div class="role">${m.role}${toolInfo}</div><div class="text">${mdToHtml(m.content || '')}</div></div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Chat ────────────────────────────────────────────────────────────────
+document.getElementById('chat-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('chat-input');
+  const sendBtn = document.getElementById('send-btn');
+  const q = input.value.trim();
+  if (!q || sendBtn.disabled) return;
+
+  const box = document.getElementById('chat-box');
+  box.innerHTML += `<div class="chat-msg user"><div class="role">You</div><div class="text">${escapeHtml(q)}</div></div>`;
+  const typingId = 'typing-' + Date.now();
+  box.innerHTML += `<div class="chat-msg ai" id="${typingId}"><div class="role">AI</div><div class="typing-indicator"><span class="spinner-border spinner-border-sm"></span> Thinking...</div></div>`;
+  box.scrollTop = box.scrollHeight;
+  input.value = '';
+  sendBtn.disabled = true;
+
+  try {
+    const resp = await fetch('/api/v1/ai/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({conversation_id: currentConv, query: q}),
+    });
+    const data = await resp.json();
+    const typingEl = document.getElementById(typingId);
+    if (typingEl) {
+      typingEl.innerHTML = `<div class="role">AI</div><div class="text">${mdToHtml(data.response || 'No response')}</div>`;
+    }
+  } catch (err) {
+    const typingEl = document.getElementById(typingId);
+    if (typingEl) {
+      typingEl.innerHTML = `<div class="role">AI</div><div class="text text-danger">Error: ${escapeHtml(err.message)}</div>`;
+    }
+  }
+  box.scrollTop = box.scrollHeight;
+  sendBtn.disabled = false;
+  input.focus();
+  loadConversations();
+});
+
+// ── Init ────────────────────────────────────────────────────────────────
+document.getElementById('current-conv-label').textContent = currentConv;
+loadConversations();
+loadChatHistory();
+
+// Keyboard shortcut: Ctrl+Enter sends in chat
+document.getElementById('chat-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    document.getElementById('chat-form').requestSubmit();
+  }
+});
+</script>
+{% endblock %}

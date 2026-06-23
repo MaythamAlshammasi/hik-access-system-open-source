@@ -1,0 +1,46 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: hikaccess
+      POSTGRES_USER: hikaccess
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hikaccess"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://hikaccess:${POSTGRES_PASSWORD:-change-me}@db:5432/hikaccess
+      SECRET_KEY: ${SECRET_KEY:-change-this-to-a-random-64-char-secret-key}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD}
+      DEVICE_HOST: ${DEVICE_HOST}
+      DEVICE_PORT: ${DEVICE_PORT:-443}
+      DEVICE_USERNAME: ${DEVICE_USERNAME:-admin}
+      DEVICE_PASSWORD: ${DEVICE_PASSWORD}
+      DEVICE_SERIAL: ${DEVICE_SERIAL}
+      DEVICE_SECRET: ${DEVICE_SECRET}
+      DEVICE_USE_HTTPS: ${DEVICE_USE_HTTPS:-true}
+      BOT_ENABLED: ${BOT_ENABLED:-false}
+      BOT_APP_ID: ${BOT_APP_ID}
+      BOT_APP_PASSWORD: ${BOT_APP_PASSWORD}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

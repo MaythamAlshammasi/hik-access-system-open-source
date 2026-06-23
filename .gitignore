@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# Database files
+*.db
+*.sqlite
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing
+test-results.xml
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Operations & Deployment
+backups/
+logs/
+
+# Environment
+.env
+# Uploads
+uploads/
+# Log files
+*.log
+# Archives
+*.zip
+*.tar.gz

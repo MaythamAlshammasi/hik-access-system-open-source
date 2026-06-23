@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs - Hik Access System{% endblock %}
+{% block content %}
+<h2><i class="bi bi-journal-text"></i> Audit Logs</h2>
+<div class="card mt-3">
+<div class="card-body p-0">
+<table class="table table-striped mb-0">
+<thead><tr><th>Actor</th><th>Action</th><th>Resource</th><th>Details</th><th>IP</th><th>Time</th></tr></thead>
+<tbody>
+{% for log in logs %}
+<tr>
+<td>{{ log.actor }}</td>
+<td>{{ log.action }}</td>
+<td>{{ log.resource_type or '' }} #{{ log.resource_id or '' }}</td>
+<td class="small">{{ log.details or '' }}</td>
+<td>{{ log.ip_address or '' }}</td>
+<td>{{ log.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+</tr>
+{% else %}
+<tr><td colspan="6" class="text-muted">No audit logs</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+{% endblock %}

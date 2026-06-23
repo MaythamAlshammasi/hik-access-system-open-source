@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}System Settings - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2><i class="bi bi-gear-wide"></i> System Settings</h2>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-primary btn-sm" onclick="backupAll()"><i class="bi bi-archive"></i> Backup</button>
+    <button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('restore-file').click()"><i class="bi bi-box-arrow-in-down"></i> Restore</button>
+    <button class="btn btn-outline-info btn-sm" onclick="exportSettingsFn()"><i class="bi bi-download"></i> Export</button>
+    <button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('import-file').click()"><i class="bi bi-upload"></i> Import</button>
+    <input type="file" id="import-file" accept=".json" style="display:none" onchange="importSettingsFn(event)">
+    <input type="file" id="restore-file" accept=".json" style="display:none" onchange="restoreBackup(event)">
+  </div>
+</div>
+
+<div id="alert-box" class="alert d-none"></div>
+
+<div class="row g-3">
+  <!-- Section: Connection Tests -->
+  <div class="col-12">
+    <div class="card">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-plug"></i> Connection Tests</h5></div>
+      <div class="card-body">
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-outline-primary btn-sm" onclick="testConnection('device')"><i class="bi bi-hdd-rack"></i> Test Device</button>
+          <button class="btn btn-outline-primary btn-sm" onclick="testConnection('ai')"><i class="bi bi-robot"></i> Test AI</button>
+          <button class="btn btn-outline-primary btn-sm" onclick="testConnection('teams')"><i class="bi bi-microsoft-teams"></i> Test Teams</button>
+          <button class="btn btn-outline-primary btn-sm" onclick="testConnection('database')"><i class="bi bi-database"></i> Test Database</button>
+        </div>
+        <div id="test-results" class="mt-2 small"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Network Settings -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-globe"></i> Network Settings</h5></div>
+      <div class="card-body" id="settings-system">
+        <div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Attendance Settings -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-calendar-check"></i> Attendance Settings</h5></div>
+      <div class="card-body" id="settings-attendance">
+        <div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device Settings -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-hdd-rack"></i> Device Settings</h5></div>
+      <div class="card-body" id="settings-device">
+        <div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Settings -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-robot"></i> AI Settings</h5></div>
+      <div class="card-body" id="settings-ai">
+        <div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Teams Settings -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><h5 class="mb-0"><i class="bi bi-microsoft-teams"></i> Microsoft Teams Settings</h5></div>
+      <div class="card-body" id="settings-teams">
+        <div class="text-center text-muted py-3"><div class="spinner-border spinner-border-sm"></div> Loading...</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const FIELD_RENDERERS = {
+  text: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><input class="form-control form-control-sm" id="f_${key}" type="text" value="${escapeHtml(String(val ?? def.default ?? ''))}"></div>`,
+  number: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><input class="form-control form-control-sm" id="f_${key}" type="number" step="${def.label.includes('Hours') ? '0.5' : 'any'}" value="${val ?? def.default ?? ''}"></div>`,
+  bool: (key, def, val) => `<div class="mb-2 form-check"><input class="form-check-input" type="checkbox" id="f_${key}" ${val ? 'checked' : ''}><label class="form-check-label small" for="f_${key}">${escapeHtml(def.label)}</label></div>`,
+  password: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><div class="input-group input-group-sm"><input class="form-control" id="f_${key}" type="password" value="" placeholder="${val === '********' ? '(unchanged)' : '(not set)'}"><button class="btn btn-outline-secondary" type="button" onclick="togglePw(this)"><i class="bi bi-eye"></i></button></div><small class="text-muted">Leave blank to keep current value</small></div>`,
+  time: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><input class="form-control form-control-sm" id="f_${key}" type="time" value="${val ?? def.default ?? ''}"></div>`,
+  select: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><select class="form-select form-select-sm" id="f_${key}">${(def.options || []).map(o => `<option value="${o}" ${(val ?? def.default) === o ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`,
+  multiselect: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><div class="d-flex flex-wrap gap-1">${(def.options || []).map(o => `<div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" id="f_${key}_${o}" value="${o}" ${(val || []).includes(o) ? 'checked' : ''}><label class="form-check-label small" for="f_${key}_${o}">${o}</label></div>`).join('')}</div></div>`,
+  textarea: (key, def, val) => `<div class="mb-2"><label class="form-label small">${escapeHtml(def.label)}</label><textarea class="form-control form-control-sm" id="f_${key}" rows="3">${escapeHtml(String(val ?? def.default ?? ''))}</textarea></div>`,
+};
+
+function escapeHtml(s) { if (s == null) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function togglePw(btn) {
+  const inp = btn.previousElementSibling;
+  if (inp.type === 'password') { inp.type = 'text'; btn.innerHTML = '<i class="bi bi-eye-slash"></i>'; }
+  else { inp.type = 'password'; btn.innerHTML = '<i class="bi bi-eye"></i>'; }
+}
+
+function showAlert(msg, type) {
+  const el = document.getElementById('alert-box');
+  el.className = 'alert alert-' + type + ' alert-dismissible fade show';
+  el.innerHTML = msg + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+  setTimeout(() => el.classList.add('d-none'), 5000);
+}
+
+// ── Load category ──────────────────────────────────────────────────────────
+async function loadCategory(cat) {
+  const container = document.getElementById('settings-' + cat);
+  try {
+    const r = await fetch('/api/v1/settings/definitions');
+    if (!r.ok) { container.innerHTML = '<div class="text-danger">Failed to load definitions</div>'; return; }
+    const defs = await r.json();
+    const catDef = defs[cat];
+    if (!catDef) { container.innerHTML = '<div class="text-muted">No settings defined</div>'; return; }
+
+    const r2 = await fetch('/api/v1/settings/' + cat);
+    if (!r2.ok) { container.innerHTML = '<div class="text-danger">Failed to load settings</div>'; return; }
+    const data = await r2.json();
+    const vals = data.settings || {};
+
+    // Show API key status for AI section
+    let keyStatusHtml = '';
+    if (cat === 'ai' && vals._key_status) {
+      keyStatusHtml = '<div class="mb-2"><label class="form-label small">API Keys</label><div class="small">';
+      for (const [key, configured] of Object.entries(vals._key_status)) {
+        const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        const dot = configured ? '<span class="text-success">&#9679;</span>' : '<span class="text-muted">&#9678;</span>';
+        keyStatusHtml += '<div>' + dot + ' ' + escapeHtml(label) + '</div>';
+      }
+      keyStatusHtml += '</div><small class="text-muted">Keys are managed via .env file</small></div>';
+    }
+
+    let html = '';
+    for (const [key, fieldDef] of Object.entries(catDef.fields)) {
+      const renderer = FIELD_RENDERERS[fieldDef.type] || FIELD_RENDERERS.text;
+      html += renderer(key, fieldDef, vals[key]);
+    }
+    html = keyStatusHtml + html;
+    html += '<button class="btn btn-primary btn-sm mt-2" onclick="saveCategory(\'' + cat + '\')"><i class="bi bi-save"></i> Save</button>';
+    container.innerHTML = html;
+  } catch (e) {
+    container.innerHTML = '<div class="text-danger">Error loading: ' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+function collectValues(cat) {
+  const container = document.getElementById('settings-' + cat);
+  const inputs = container.querySelectorAll('[id^="f_"]');
+  const values = {};
+  inputs.forEach(inp => {
+    const key = inp.id.replace('f_', '');
+    if (inp.type === 'checkbox') {
+      if (inp.id.includes('_') && inp.id.lastIndexOf('_') > 2) {
+        const baseKey = key.substring(0, key.lastIndexOf('_'));
+        if (!values[baseKey]) values[baseKey] = [];
+        if (inp.checked) values[baseKey].push(inp.value);
+      } else {
+        values[key] = inp.checked;
+      }
+    } else if (inp.type === 'number') {
+      values[key] = parseFloat(inp.value) || 0;
+    } else {
+      values[key] = inp.value;
+    }
+  });
+  return values;
+}
+
+async function saveCategory(cat) {
+  const data = collectValues(cat);
+  const btn = document.querySelector('#settings-' + cat + ' .btn-primary');
+  if (!btn) return;
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving...';
+  try {
+    const r = await fetch('/api/v1/settings/' + cat, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data),
+    });
+    const result = await r.json();
+    showAlert(r.ok ? 'Settings saved' : 'Error: ' + (result.detail || 'Unknown'), r.ok ? 'success' : 'danger');
+    // Reload to show masked values
+    if (r.ok) loadCategory(cat);
+  } catch (e) {
+    showAlert('Error: ' + e.message, 'danger');
+  }
+  btn.disabled = false;
+  btn.innerHTML = orig;
+}
+
+// ── Connection tests ───────────────────────────────────────────────────────
+async function testConnection(type) {
+  const btns = document.querySelectorAll('[onclick^="testConnection"]');
+  btns.forEach(b => b.disabled = true);
+  const resultEl = document.getElementById('test-results');
+  resultEl.innerHTML = '<div class="text-muted">Testing ' + type + '...</div>';
+
+  let url = '/api/v1/settings/test/' + type;
+  let body = null;
+  if (type === 'ai') {
+    const provider = document.querySelector('#settings-ai #f_provider')?.value || 'openrouter';
+    const model = document.querySelector('#settings-ai #f_model')?.value || '';
+    body = JSON.stringify({provider, model});
+  }
+
+  try {
+    const r = await fetch(url, { method: 'POST', headers: {'Content-Type': 'application/json'}, body });
+    const data = await r.json();
+    const status = data.status || 'error';
+    const msg = data.message || 'No response';
+    const cls = status === 'ok' ? 'success' : status === 'disabled' ? 'secondary' : 'danger';
+    resultEl.innerHTML = '<div class="mt-1"><span class="badge bg-' + cls + '">' + type + '</span> ' + escapeHtml(msg) + '</div>';
+  } catch (e) {
+    resultEl.innerHTML = '<div class="mt-1"><span class="badge bg-danger">' + type + '</span> Error: ' + escapeHtml(e.message) + '</div>';
+  }
+  btns.forEach(b => b.disabled = false);
+}
+
+// ── Export / Import settings ───────────────────────────────────────────────
+async function exportSettingsFn() {
+  try {
+    const r = await fetch('/api/v1/settings/export', {method: 'POST'});
+    const data = await r.json();
+    const blob = new Blob([data.settings], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'settings_export.json'; a.click();
+    URL.revokeObjectURL(url);
+    showAlert('Settings exported', 'success');
+  } catch (e) { showAlert('Export failed: ' + e.message, 'danger'); }
+}
+
+async function importSettingsFn(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const r = await fetch('/api/v1/settings/import', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({settings: text}),
+    });
+    const result = await r.json();
+    if (r.ok) {
+      showAlert('Imported ' + result.categories_updated + ' categories', 'success');
+      ['system', 'attendance', 'device', 'ai', 'teams'].forEach(loadCategory);
+    } else {
+      showAlert('Import failed: ' + (result.detail || 'Unknown'), 'danger');
+    }
+  } catch (e) { showAlert('Import error: ' + e.message, 'danger'); }
+  event.target.value = '';
+}
+
+// ── Full Backup / Restore ───────────────────────────────────────────────────
+async function backupAll() {
+  try {
+    const r = await fetch('/api/v1/settings/backup', {method: 'POST'});
+    const data = await r.json();
+    const blob = new Blob([data.backup], {type: 'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'full_backup_' + new Date().toISOString().slice(0,10) + '.json'; a.click();
+    URL.revokeObjectURL(url);
+    showAlert('Full backup created (settings + employees + holidays)', 'success');
+  } catch (e) { showAlert('Backup failed: ' + e.message, 'danger'); }
+}
+
+async function restoreBackup(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!confirm('Restore will overwrite settings and add employees/holidays. Continue?')) { event.target.value = ''; return; }
+  try {
+    const text = await file.text();
+    const r = await fetch('/api/v1/settings/restore', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({backup: text}),
+    });
+    const result = await r.json();
+    if (r.ok) {
+      showAlert('Restored: ' + result.settings_restored + ' settings, ' + result.employees_restored + ' employees, ' + result.holidays_restored + ' holidays', 'success');
+      ['system', 'attendance', 'device', 'ai', 'teams'].forEach(loadCategory);
+    } else {
+      showAlert('Restore failed: ' + (result.detail || 'Unknown'), 'danger');
+    }
+  } catch (e) { showAlert('Restore error: ' + e.message, 'danger'); }
+  event.target.value = '';
+}
+
+// Load all sections
+['system', 'attendance', 'device', 'ai', 'teams'].forEach(loadCategory);
+</script>
+{% endblock %}

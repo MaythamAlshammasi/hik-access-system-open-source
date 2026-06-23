@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Match Report - Hik Access System{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h2><i class="bi bi-diagram-3"></i> Employee-Device Match Report</h2>
+<div class="d-flex gap-2">
+  <button class="btn btn-primary btn-sm" onclick="syncDeviceUsers()"><i class="bi bi-arrow-repeat"></i> Sync Device Users</button>
+  <a href="/dashboard" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Back</a>
+</div>
+</div>
+<div class="row g-4 mb-4">
+<div class="col-md-4">
+<div class="card text-bg-primary"><div class="card-body text-center">
+<h6>On Device</h6><p class="display-6">{{ total_on_device }}</p>
+</div></div>
+</div>
+<div class="col-md-4">
+<div class="card text-bg-success"><div class="card-body text-center">
+<h6>In Database</h6><p class="display-6">{{ total_in_db }}</p>
+</div></div>
+</div>
+<div class="col-md-4">
+<div class="card text-bg-info"><div class="card-body text-center">
+<h6>Matched</h6><p class="display-6">{{ matched }}</p>
+</div></div>
+</div>
+</div>
+<div class="row g-4">
+<div class="col-md-6">
+<div class="card">
+<div class="card-header text-bg-warning">Only in Database ({{ only_in_db|length }})</div>
+<div class="card-body p-0">
+<table class="table table-striped mb-0">
+<thead><tr><th>Employee #</th><th>Name</th></tr></thead>
+<tbody>
+{% for e in only_in_db %}
+<tr><td>{{ e.employee_number }}</td><td>{{ e.full_name }}</td></tr>
+{% else %}
+<tr><td colspan="2" class="text-muted">None — all employees matched</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<div class="col-md-6">
+<div class="card">
+<div class="card-header text-bg-warning">Only on Device ({{ only_on_device|length }})</div>
+<div class="card-body p-0">
+<table class="table table-striped mb-0">
+<thead><tr><th>Employee #</th><th>Name</th></tr></thead>
+<tbody>
+{% for u in only_on_device %}
+<tr><td>{{ u.get('employeeNo','') }}</td><td>{{ u.get('name','') }}</td></tr>
+{% else %}
+<tr><td colspan="2" class="text-muted">None — all device users matched</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+<script>
+async function syncDeviceUsers() {
+  const btn = document.querySelector('button[onclick="syncDeviceUsers()"]');
+  btn.disabled = true; btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Syncing...';
+  const r = await fetch('/api/v1/device/sync-users', { method: 'POST' });
+  if (r.ok) location.reload(); else btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Sync Device Users';
+}
+</script>
+{% endblock %}

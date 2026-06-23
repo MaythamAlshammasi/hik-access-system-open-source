@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Reports - Hik Access System{% endblock %}
+{% block content %}
+<style>
+.report-tabs .nav-link.active { background: var(--vt-red); border-color: var(--vt-red); color: #fff; }
+.report-tabs .nav-link { color: var(--vt-text-muted); border-color: var(--vt-border); }
+.report-tabs .nav-link:hover { border-color: var(--vt-red); color: var(--vt-red); }
+</style>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+<h2><i class="bi bi-file-earmark-bar-graph"></i> Reports</h2>
+</div>
+
+<ul class="nav nav-tabs report-tabs mb-3" id="reportTabs">
+<li class="nav-item"><a class="nav-link {{ 'active' if report_type == 'daily' }}" href="?report_type=daily&day={{ day }}">Daily</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if report_type == 'monthly' }}" href="?report_type=monthly&year={{ year }}&month={{ month }}">Monthly Summary</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if report_type == 'access_logs' }}" href="?report_type=access_logs&start_date={{ start_date }}&end_date={{ end_date }}">Access Logs</a></li>
+<li class="nav-item"><a class="nav-link {{ 'active' if report_type == 'late_arrivals' }}" href="?report_type=late_arrivals&start_date={{ start_date }}&end_date={{ end_date }}">Late Arrivals</a></li>
+</ul>
+
+<form method="get" class="row g-2 mb-3 align-items-end">
+<input type="hidden" name="report_type" value="{{ report_type }}">
+{% if report_type == 'daily' %}
+<div class="col-auto">
+<label class="form-label small">Date</label>
+<input type="date" name="day" class="form-control form-control-sm" value="{{ day }}">
+</div>
+{% elif report_type == 'monthly' %}
+<div class="col-auto">
+<label class="form-label small">Year</label>
+<select name="year" class="form-select form-select-sm">
+{% for y in range(2024, 2028) %}<option value="{{ y }}" {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}
+</select>
+</div>
+<div class="col-auto">
+<label class="form-label small">Month</label>
+<select name="month" class="form-select form-select-sm">
+{% for m in range(1, 13) %}<option value="{{ m }}" {{ 'selected' if m == month }}>{{ '%02d'|format(m) }}</option>{% endfor %}
+</select>
+</div>
+{% elif report_type in ('access_logs', 'late_arrivals') %}
+<div class="col-auto">
+<label class="form-label small">Start Date</label>
+<input type="date" name="start_date" class="form-control form-control-sm" value="{{ start_date }}">
+</div>
+<div class="col-auto">
+<label class="form-label small">End Date</label>
+<input type="date" name="end_date" class="form-control form-control-sm" value="{{ end_date }}">
+</div>
+{% endif %}
+<div class="col-auto">
+<label class="form-label small">Department</label>
+<select name="department" class="form-select form-select-sm">
+<option value="">All</option>
+{% for d in departments %}<option value="{{ d }}" {{ 'selected' if d == department }}>{{ d }}</option>{% endfor %}
+</select>
+</div>
+<div class="col-auto">
+<button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search"></i> View</button>
+</div>
+{% if rows %}
+<div class="col-auto">
+<a href="/api/v1/reports/export?format=csv&start_date={{ start_date }}&end_date={{ end_date }}&department={{ department }}" class="btn btn-sm btn-success"><i class="bi bi-download"></i> CSV</a>
+<a href="/api/v1/reports/export?format=xlsx&start_date={{ start_date }}&end_date={{ end_date }}&department={{ department }}" class="btn btn-sm btn-success"><i class="bi bi-download"></i> XLSX</a>
+</div>
+{% endif %}
+</form>
+
+<div class="card">
+<div class="card-body p-0">
+<div class="table-responsive">
+<table class="table table-striped mb-0">
+<thead>
+{% if report_type == 'daily' %}
+<tr><th>Employee</th><th>Department</th><th>Entry Time</th><th>Status</th></tr>
+{% elif report_type == 'monthly' %}
+<tr><th>Employee</th><th>Department</th><th>Days</th><th>Present</th><th>Absent</th><th>Late</th><th>Hours</th></tr>
+{% elif report_type == 'access_logs' %}
+<tr><th>Time</th><th>Employee</th><th>Department</th><th>Event</th><th>Method</th></tr>
+{% elif report_type == 'late_arrivals' %}
+<tr><th>Date</th><th>Employee</th><th>Department</th><th>Entry Time</th></tr>
+{% endif %}
+</thead>
+<tbody>
+{% if rows %}
+{% for r in rows %}
+<tr>
+{% if report_type == 'daily' %}
+<td>{{ r.full_name }}</td>
+<td>{{ r.department }}</td>
+<td>{{ r.first_entry if r.first_entry else '--' }}</td>
+<td><span class="badge bg-{{ 'success' if r.attendance_status == 'PRESENT' else 'warning' if r.attendance_status == 'LATE' else 'danger' }}">{{ r.attendance_status }}</span></td>
+{% elif report_type == 'monthly' %}
+<td>{{ r.full_name }}</td>
+<td>{{ r.department }}</td>
+<td>{{ r.total_days }}</td>
+<td>{{ r.present }}</td>
+<td>{{ r.absent }}</td>
+<td>{{ r.late }}</td>
+<td>{{ '%.1f'|format(r.total_hours) }}</td>
+{% elif report_type == 'access_logs' %}
+<td>{{ r.timestamp if r.timestamp else '--' }}</td>
+<td>{{ r.full_name }}</td>
+<td>{{ r.department }}</td>
+<td><span class="badge bg-info">{{ r.event_type }}</span></td>
+<td>{{ r.method or '--' }}</td>
+{% elif report_type == 'late_arrivals' %}
+<td>{{ r.date }}</td>
+<td>{{ r.full_name }}</td>
+<td>{{ r.department }}</td>
+<td>{{ r.first_entry if r.first_entry else '--' }}</td>
+{% endif %}
+</tr>
+{% endfor %}
+{% else %}
+<tr><td colspan="10" class="text-muted text-center py-3">No data found for the selected criteria</td></tr>
+{% endif %}
+</tbody>
+</table>
+</div>
+</div>
+</div>
+{% endblock %}
