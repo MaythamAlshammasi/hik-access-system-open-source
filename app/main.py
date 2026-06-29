@@ -35,6 +35,11 @@ logger = setup_logging()
 _poll_stop_event: asyncio.Event | None = None
 
 
+def _ensure_tables(sync_conn):
+    Base.metadata.create_all(sync_conn, checkfirst=True)
+    logger.info("Ensured any missing ORM tables")
+
+
 def _run_alembic_migrations():
     import subprocess
     import sys
@@ -58,6 +63,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Hik Access System")
     await asyncio.to_thread(_run_alembic_migrations)
     async with engine.begin() as conn:
+        await conn.run_sync(_ensure_tables)
         await conn.run_sync(_migrate_columns)
         await conn.run_sync(_bootstrap_system_settings)
         await conn.run_sync(_bootstrap_sync)

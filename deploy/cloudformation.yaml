@@ -1,0 +1,109 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Hik Access System — EC2 instance with Docker"
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.medium
+    Description: EC2 instance type (t3.medium = 2 vCPU, 4 GB RAM)
+  KeyName:
+    Type: AWS::EC2::KeyPair::KeyName
+    Description: Name of an existing EC2 key pair for SSH access
+  AllowedIP:
+    Type: String
+    Default: "0.0.0.0/0"
+    Description: "CIDR for dashboard access (restrict to your IP if possible, e.g. 1.2.3.4/32)"
+
+Resources:
+  SecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Hik Access System security group
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref AllowedIP
+          Description: SSH
+        - IpProtocol: tcp
+          FromPort: 8000
+          ToPort: 8000
+          CidrIp: !Ref AllowedIP
+          Description: Dashboard & API
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: "0.0.0.0/0"
+          Description: Webhook (HTTP)
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles:
+        - !Ref InstanceRole
+
+  EC2Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref InstanceType
+      ImageId: resolve:ssm:/aws/service/canonical/ubuntu/server/jammy/stable/current/amd64/hvm/ebs-gp2/ami-id
+      KeyName: !Ref KeyName
+      SecurityGroupIds:
+        - !Ref SecurityGroup
+      IamInstanceProfile: !Ref InstanceProfile
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -eux
+
+          # Installation
+          curl -fsSL https://get.docker.com | sh
+          usermod -aG docker ubuntu
+
+          # Clone and deploy
+          su - ubuntu -c "
+            git clone https://github.com/MaythamAlshammasi/hik-access-system-open-source.git
+            cd hik-access-system-open-source
+            cp .env.example .env
+            echo 'SECRET_KEY=$(openssl rand -hex 32)' >> .env
+            POSTGRES_PW=$(openssl rand -base64 24)
+            echo 'DATABASE_URL=postgresql+asyncpg://hikaccess:${POSTGRES_PW}@db:5432/hikaccess' >> .env
+            echo 'POSTGRES_PASSWORD=${POSTGRES_PW}' >> .env
+            sudo docker compose up -d --build
+          "
+
+      Tags:
+        - Key: Name
+          Value: hik-access-system
+
+  ElasticIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      InstanceId: !Ref EC2Instance
+
+Outputs:
+  PublicIP:
+    Description: Public IP for dashboard access
+    Value: !Ref ElasticIP
+  DashboardURL:
+    Description: Dashboard URL
+    Value: !Sub "http://${ElasticIP}:8000/dashboard"
+  WebhookURL:
+    Description: Device webhook URL
+    Value: !Sub "http://${ElasticIP}:8000/api/v1/access-events/webhook"
+  SSHCommand:
+    Description: SSH access
+    Value: !Sub "ssh -i <key.pem> ubuntu@${ElasticIP}"
